@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07131f" />
+    <title>非良导体热导率测量 · 交互式虚拟实验</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#top" aria-label="实验主页">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span><b>热学实验室</b><small>VIRTUAL PHYSICS LAB</small></span>
+        </a>
+        <div class="topbar-title">
+          <span class="eyebrow">实验 03 / 热传导</span>
+          <h1>非良导体热导率的测量</h1>
+        </div>
+        <div class="instrument-tag"><span class="status-dot"></span> YJ-RZ-4A <span class="tag-divider">/</span> 教学模型</div>
+      </header>
+
+      <main id="top">
+        <section class="lab-grid" aria-label="三维仪器与演示读数">
+          <article class="card instrument-card">
+            <div class="card-heading viewport-heading">
+              <div>
+                <span class="eyebrow">INSTRUMENT VIEW</span>
+                <h2>实验仪器</h2>
+              </div>
+              <div class="view-actions">
+                <button class="ghost-button" id="explode-button" type="button" aria-pressed="false"><span class="icon">↕</span> 分层拆解</button>
+                <button class="icon-button" id="reset-view" type="button" aria-label="重置视角" title="重置视角">⟳</button>
+              </div>
+            </div>
+            <div class="viewport-wrap" id="viewport-wrap">
+              <div id="three-root" aria-label="可旋转缩放的三维仪器模型"></div>
+              <svg class="part-leader-layer" id="part-leader-layer" aria-hidden="true">
+                <path id="leader-A" class="leader-a"></path>
+                <path id="leader-B" class="leader-b"></path>
+                <path id="leader-C" class="leader-c"></path>
+                <circle id="anchor-A" class="leader-a" r="3.5"></circle>
+                <circle id="anchor-B" class="leader-b" r="3.5"></circle>
+                <circle id="anchor-C" class="leader-c" r="3.5"></circle>
+              </svg>
+              <div class="part-callouts" id="part-callouts" aria-label="实验层标注">
+                <button type="button" class="part-callout callout-a" data-part-callout="A" aria-label="查看散热铝盘 A"><span>A</span><b>散热铝盘</b></button>
+                <button type="button" class="part-callout callout-b" data-part-callout="B" aria-label="查看待测材料 B"><span>B</span><b>待测材料</b></button>
+                <button type="button" class="part-callout callout-c" data-part-callout="C" aria-label="查看恒温加热盘 C"><span>C</span><b>恒温加热盘</b></button>
+              </div>
+              <div class="viewport-hint"><span class="mouse-icon">↔</span> 拖动旋转 <span class="hint-separator">·</span> 滚轮缩放 <span class="hint-separator">·</span> 点击部件查看说明</div>
+              <div class="viewport-badge"><span class="pulse-dot"></span> 交互模型</div>
+              <div class="load-error" id="model-error" hidden>3D 模型未能加载。请检查网络连接后刷新页面。</div>
+            </div>
+            <div class="layer-strip" aria-label="核心部件显示控制">
+              <label class="layer-toggle layer-a"><input type="checkbox" data-layer="A" checked /><span class="layer-chip">A</span><span><b>散热铝盘</b><small>底层 · 自然冷却</small></span><span class="visibility-icon">◉</span></label>
+              <label class="layer-toggle layer-b"><input type="checkbox" data-layer="B" checked /><span class="layer-chip">B</span><span><b>待测材料</b><small>中层 · 非良导体</small></span><span class="visibility-icon">◉</span></label>
+              <label class="layer-toggle layer-c"><input type="checkbox" data-layer="C" checked /><span class="layer-chip">C</span><span><b>恒温加热盘</b><small>上层 · 稳态热源</small></span><span class="visibility-icon">◉</span></label>
+            </div>
+          </article>
+
+          <aside class="right-rail">
+            <article class="card readout-card">
+              <div class="card-heading compact-heading">
+                <div><span class="eyebrow">LIVE PANEL</span><h2>仪器读数</h2></div>
+                <span class="demo-label">演示值</span>
+              </div>
+              <div class="readout-grid">
+                <div class="readout temp-readout">
+                  <div class="readout-label"><span class="mini-icon thermometer">℃</span><span>温度显示</span></div>
+                  <div class="digit-value"><span id="temperature-value">24.0</span><small>°C</small></div>
+                  <div class="readout-foot"><span class="readout-state" id="heat-state">待机</span><span>设定 <b id="setpoint-value">55.0</b>°C</span></div>
+                </div>
+                <div class="readout timer-readout">
+                  <div class="readout-label"><span class="mini-icon">◷</span><span>计时显示</span></div>
+                  <div class="digit-value timer-value"><span id="timer-value">0000</span><small>s</small></div>
+                  <div class="readout-foot"><span class="readout-state" id="timer-state">已复位</span><span id="measure-state">下盘测量</span></div>
+                </div>
+              </div>
+              <div class="readout-note"><span>i</span> 界面反馈演示值，未连接传感器或模拟热传导</div>
+            </article>
+
+            <article class="card info-card" aria-live="polite">
+              <div class="info-topline"><span class="eyebrow" id="info-section-label">MATERIAL GUIDE</span><span class="info-number" id="info-number">02</span></div>
+              <div class="material-tabs" role="group" aria-label="材料介绍">
+                <button type="button" class="material-tab active" aria-pressed="true" data-material-tab="A"><span>A</span><small>散热铝盘</small></button>
+                <button type="button" class="material-tab" aria-pressed="false" data-material-tab="B"><span>B</span><small>待测材料</small></button>
+                <button type="button" class="material-tab" aria-pressed="false" data-material-tab="C"><span>C</span><small>恒温加热盘</small></button>
+              </div>
+              <div class="info-content">
+                <span class="info-kicker" id="info-kicker">仪器说明</span>
+                <div class="material-heading"><h2 id="info-title">散热铝盘 A</h2><span class="material-status" id="info-material-status">部件材质已标明</span></div>
+                <p id="info-description">铝盘位于待测材料下方，是稳态平板法中的散热端。点击模型中的 A、B、C 或上方标签切换材料介绍。</p>
+                <div class="material-name" id="info-material">铝制部件（具体牌号未提供）</div>
+                <div class="material-facts" id="info-facts" aria-label="材料特点"></div>
+              </div>
+              <div class="info-accent"><span></span><span></span><span></span></div>
+            </article>
+
+            <article class="card principle-card">
+              <div class="card-heading compact-heading"><div><span class="eyebrow">THE IDEA</span><h2>这个实验在做什么？</h2></div><span class="principle-symbol">Φ</span></div>
+              <p>先让 C 加热、B 导热、A 散热达到稳定；再观察 A 自然冷却有多快。稳态时“穿过 B 的热流”就等于“A 的散热速率”，据此反推出 B 的热导率。</p>
+              <div class="heat-flow" aria-label="热量由恒温加热盘C经过待测材料B传向散热铝盘A">
+                <span class="flow-node node-c">C</span><span class="flow-line"><i></i></span><span class="flow-node node-b">B</span><span class="flow-line"><i></i></span><span class="flow-node node-a">A</span>
+              </div>
+              <div class="flow-caption"><span>恒温热源</span><span>待测材料</span><span>散热冷却</span></div>
+            </article>
+          </aside>
+        </section>
+
+        <section class="card experiment-guide" aria-labelledby="guide-title">
+          <div class="guide-header">
+            <div><span class="eyebrow">FROM SETUP TO RESULT</span><h2 id="guide-title">实验怎么做、怎么算？</h2><p>把“难直接测的导热热流”转成“可以从冷却曲线读出的降温速率”。</p></div>
+            <div class="guide-equivalence"><span>稳态时</span><b>穿过 B 的热流</b><i>=</i><b>A 的散热速率</b></div>
+          </div>
+          <div class="workflow-grid" aria-label="实验步骤">
+            <article class="workflow-step"><span class="step-no">01</span><h3>装好并量尺寸</h3><p>按 <b>C → B → A</b> 叠放并压紧接触面。记录 B 的厚度 h<sub>B</sub>、半径 R<sub>B</sub>，以及 A 的半径 R<sub>A</sub>、厚度 h<sub>A</sub> 和质量 m<sub>A</sub>。</p></article>
+            <article class="workflow-step"><span class="step-no">02</span><h3>建立稳态</h3><p>加热 C，等 A 的温度变化变小。教材给出的观察判据是：每 2 min 的变化不超过约 0.1 ℃。记录热端 T<sub>1</sub> 和冷端 T<sub>2</sub>。</p></article>
+            <article class="workflow-step"><span class="step-no">03</span><h3>测 A 的自然冷却</h3><p>按教材步骤先将 A 加热到约 T<sub>2</sub>+6 ℃，移开 C 后从约 T<sub>2</sub>+5 ℃开始计时，每 30 s 记录温度，直到约 T<sub>2</sub>−5 ℃。</p></article>
+            <article class="workflow-step"><span class="step-no">04</span><h3>从曲线取冷却斜率</h3><p>画出 T<sub>A</sub>—t 曲线，求 T<sub>2</sub> 附近的斜率 dT/dt。将它与尺寸、温差和 A 盘热容量代入教材公式，求出 B 的热导率。</p></article>
+          </div>
+          <div class="formula-heading"><div><span class="eyebrow">WHY THE FORMULA WORKS</span><h3>公式从哪里来？</h3></div><span>先列两种热流，再令它们相等</span></div>
+          <div class="formula-grid">
+            <article class="formula-card formula-step-1"><span class="formula-index">(3.8.2) B 中的稳态导热</span><div class="formula-line">dQ/dt = λ · <span class="fraction"><span>T<sub>1</sub> − T<sub>2</sub></span><span>h<sub>B</sub></span></span> · S<sub>B</sub></div><div class="formula-secondary">S<sub>B</sub> = π R<sub>B</sub><sup>2</sup>（样品 B 的上表面积）</div><p>温差越大、面积越大，稳态传热速率越大；材料越厚，传热速率越小。</p></article>
+            <article class="formula-card formula-step-2"><span class="formula-index">(3.8.3)–(3.8.5) 由 A 盘冷却求热流</span><div class="formula-substep"><span>(3.8.3) 散热面积换算</span><div class="formula-line compact-formula">dQ/dt = <span class="fraction"><span>πR<sub>A</sub><sup>2</sup>+2πR<sub>A</sub>h<sub>A</sub></span><span>2πR<sub>A</sub><sup>2</sup>+2πR<sub>A</sub>h<sub>A</sub></span></span> · dQ<sub>散</sub>/dt</div><div class="formula-line compact-formula">= <span class="fraction"><span>R<sub>A</sub>+2h<sub>A</sub></span><span>2R<sub>A</sub>+2h<sub>A</sub></span></span> · dQ<sub>散</sub>/dt</div></div><div class="formula-substep"><span>(3.8.4) A 盘自然冷却</span><div class="formula-line compact-formula">dQ<sub>散</sub>/dt = m<sub>铝</sub> c<sub>铝</sub> · dT/dt</div></div><div class="formula-substep"><span>(3.8.5) 代入并整理</span><div class="formula-line compact-formula">dQ/dt = <span class="fraction"><span>m<sub>铝</sub>c<sub>铝</sub>(R<sub>A</sub>+2h<sub>A</sub>)</span><span>2R<sub>A</sub>+2h<sub>A</sub></span></span> · dT/dt</div></div><p>表面积因子用于修正：稳态时 A 的底面与 C 接触，自然冷却时 A 的两面和侧面都散热。</p></article>
+            <article class="formula-card formula-result"><span class="formula-index">(3.8.6) 联立 (3.8.2) 与 (3.8.5)，求待测热导率</span><div class="formula-line result-line">λ = <span class="fraction"><span>m<sub>铝</sub>c<sub>铝</sub>h<sub>B</sub>(R<sub>A</sub>+2h<sub>A</sub>)</span><span>2πR<sub>B</sub><sup>2</sup>(T<sub>1</sub>−T<sub>2</sub>)(R<sub>A</sub>+h<sub>A</sub>)</span></span> · <span class="fraction"><span>dT</span><span>dt</span></span></div><p>λ 的单位为 W·m<sup>−1</sup>·K<sup>−1</sup>。教材给出 c<sub>铝</sub>≈0.904 J·g<sup>−1</sup>·℃<sup>−1</sup>（即 904 J·kg<sup>−1</sup>·K<sup>−1</sup>）。按 SI 单位代入时，m<sub>铝</sub> 用 kg，长度用 m，dT/dt 用 K/s（或 ℃/s）。</p><p class="slope-note">教材记号 dT/dt 指 A 盘在 T<sub>2</sub> 附近的冷却斜率。温度曲线在冷却时向下；若按正的冷却速率代入，取该斜率的大小。</p></article>
+          </div>
+          <div class="formula-legend" aria-label="公式符号说明">
+            <span><b>m<sub>铝</sub>、c<sub>铝</sub></b>：铝盘 A 的质量、比热容</span>
+            <span><b>R<sub>A</sub>、h<sub>A</sub></b>：铝盘 A 的半径、厚度</span>
+            <span><b>R<sub>B</sub>、h<sub>B</sub></b>：样品 B 的半径、厚度</span>
+            <span><b>T<sub>1</sub>、T<sub>2</sub></b>：稳态热端、冷端温度</span>
+            <span><b>dT/dt</b>：A 盘在 T<sub>2</sub> 附近冷却曲线的斜率</span>
+          </div>
+          <div class="formula-boundary">关键逻辑：稳态时的传热速率 = A 盘的散热速率。本页面只解释公式，不会用演示读数计算 λ。</div>
+        </section>
+
+        <section class="card control-card" aria-label="交互式控制面板">
+          <div class="control-title">
+            <div><span class="eyebrow">INTERACTIVE CONTROLS</span><h2>控制面板</h2></div>
+            <span class="control-caption"><span class="control-dot"></span> 操作仅改变本页演示状态</span>
+          </div>
+          <div class="controls-grid">
+            <section class="control-group temperature-controls">
+              <div class="group-label"><span class="group-index">01</span><div><b>温度调节</b><small>温度粗调 / 温度细调</small></div></div>
+              <div class="knob-row">
+                <div class="knob-control"><button class="knob" id="coarse-knob" type="button" aria-label="温度粗调旋钮" title="拖动或点击调节粗调温度"><span></span></button><span>粗调</span><div class="step-buttons"><button type="button" data-temp-step="-1" aria-label="粗调降低">−</button><button type="button" data-temp-step="1" aria-label="粗调升高">+</button></div></div>
+                <div class="knob-control"><button class="knob fine-knob" id="fine-knob" type="button" aria-label="温度细调旋钮" title="拖动或点击调节细调温度"><span></span></button><span>细调</span><div class="step-buttons"><button type="button" data-temp-step="-0.1" aria-label="细调降低">−</button><button type="button" data-temp-step="0.1" aria-label="细调升高">+</button></div></div>
+                <div class="setpoint"><small>目标温度</small><b><span id="target-readout">55.0</span><i>°C</i></b></div>
+              </div>
+            </section>
+
+            <section class="control-group heat-controls">
+              <div class="group-label"><span class="group-index">02</span><div><b>加热控制</b><small>启停恒温加热演示</small></div></div>
+              <button class="power-control" id="heat-toggle" type="button" aria-pressed="false"><span class="power-icon">⏻</span><span><b id="heat-button-label">开启加热</b><small id="heat-button-state">当前关闭</small></span><span class="switch-track"><i></i></span></button>
+            </section>
+
+            <section class="control-group measure-controls">
+              <div class="group-label"><span class="group-index">03</span><div><b>测量选择</b><small>选择当前观察盘</small></div></div>
+              <div class="segmented-control" role="group" aria-label="测量盘选择"><button type="button" data-measure="upper">上盘</button><button type="button" data-measure="lower" class="active" aria-pressed="true">下盘</button></div>
+              <p class="selection-hint" id="selection-hint">当前观察：散热铝盘 A</p>
+            </section>
+
+            <section class="control-group timer-controls">
+              <div class="group-label"><span class="group-index">04</span><div><b>时间测量</b><small>启动 / 暂停 / 复位</small></div></div>
+              <div class="timer-buttons"><button class="primary-small" id="timer-start" type="button"><span>▶</span> 启动</button><button id="timer-pause" type="button"><span>Ⅱ</span> 暂停</button><button id="timer-reset" type="button"><span>↺</span> 复位</button></div>
+            </section>
+          </div>
+        </section>
+
+        <footer class="page-footer"><span>教学交互模型 · 不代表真实仪器数据</span><span>数值仅作界面反馈，未连接传感器或计算热传导</span></footer>
+      </main>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
