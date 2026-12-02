@@ -39,13 +39,16 @@ function loadSavedReadings() {
   }
 }
 
-/** Wire teaching controls and user-entered measurements; no heat-transfer solver is used. */
+/** Wire teaching controls, separate measured values, and a clearly labeled illustrative temperature animation. */
 export function connectControls(model, onSelect = () => {}) {
   const savedReadings = loadSavedReadings();
   const state = {
     temperatures: savedReadings.temperatures,
     manuallyEntered: savedReadings.manuallyEntered,
     records: savedReadings.records,
+    demoTemperatures: { ...savedReadings.temperatures },
+    simulationActive: false,
+    demoTick: 0,
     setpoint: 55,
     heating: false,
     measure: 'lower',
@@ -56,6 +59,8 @@ export function connectControls(model, onSelect = () => {}) {
   const $ = selector => document.querySelector(selector);
   const tempValue = $('#temperature-value');
   const temperatureSource = $('#temperature-source');
+  const readoutNote = $('#readout-note-text');
+  const showMeasuredButton = $('#show-measured-temperature');
   const temperatureParameter = $('#temperature-parameter');
   const targetValue = $('#target-readout');
   const setpointValue = $('#setpoint-value');
@@ -93,7 +98,7 @@ export function connectControls(model, onSelect = () => {}) {
 
   function render(transitionTemperature = false) {
     const elapsed = elapsedSecondsNow();
-    const temperature = state.temperatures[state.measure];
+    const temperature = state.simulationActive ? state.demoTemperatures[state.measure] : state.temperatures[state.measure];
     state.elapsed = elapsed;
     window.clearTimeout(temperatureTransitionTimer);
     if (transitionTemperature) {
@@ -107,11 +112,15 @@ export function connectControls(model, onSelect = () => {}) {
       tempValue.classList.remove('is-changing');
     }
     temperatureParameter.textContent = state.measure === 'upper' ? 'T₁' : 'T₂';
-    temperatureSource.textContent = state.manuallyEntered[state.measure] ? '手动录入' : '演示值';
+    temperatureSource.textContent = state.simulationActive ? '模拟演示' : state.manuallyEntered[state.measure] ? '手动录入' : '演示值';
+    readoutNote.textContent = state.simulationActive
+      ? `${state.heating ? '加热模拟中' : '加热模拟已暂停'}；读数仅作教学演示，不是真实测量。录入实测值可结束模拟。`
+      : '初始读数为演示值；手动录入后显示你的测量值，网页未连接传感器';
+    showMeasuredButton.hidden = !state.simulationActive;
     targetValue.textContent = state.setpoint.toFixed(1);
     setpointValue.textContent = state.setpoint.toFixed(1);
     timerValue.textContent = formatSeconds(elapsed);
-    heatState.textContent = state.heating ? '加热演示中' : '待机';
+    heatState.textContent = state.heating ? '加热模拟中' : state.simulationActive ? '演示已暂停' : '待机';
     heatState.classList.toggle('is-active', state.heating);
     timerState.textContent = state.timerRunning ? '计时中' : elapsed > 0 ? '已暂停' : '已复位';
     timerState.classList.toggle('is-active', state.timerRunning);
@@ -121,7 +130,7 @@ export function connectControls(model, onSelect = () => {}) {
     readingEntryLabel.textContent = state.measure === 'upper' ? '录入上盘恒温加热盘 C 温度 T₁' : '录入下盘散热铝盘 A 温度 T₂';
     heatButton.setAttribute('aria-pressed', String(state.heating));
     heatButtonLabel.textContent = state.heating ? '关闭加热' : '开启加热';
-    heatButtonState.textContent = state.heating ? '演示状态：开启' : '当前关闭';
+    heatButtonState.textContent = state.heating ? '模拟升温中' : state.simulationActive ? '模拟已暂停' : '当前关闭';
     document.querySelectorAll('[data-measure]').forEach(button => {
       const active = button.dataset.measure === state.measure;
       button.classList.toggle('active', active);
@@ -228,7 +237,21 @@ export function connectControls(model, onSelect = () => {}) {
     });
   });
 
-  heatButton.addEventListener('click', () => { state.heating = !state.heating; render(); });
+  heatButton.addEventListener('click', () => {
+    state.heating = !state.heating;
+    if (state.heating && !state.simulationActive) {
+      state.demoTemperatures = { ...state.temperatures };
+      state.demoTick = 0;
+      state.simulationActive = true;
+    }
+    render();
+  });
+  showMeasuredButton.addEventListener('click', () => {
+    state.heating = false;
+    state.simulationActive = false;
+    state.demoTemperatures = { ...state.temperatures };
+    render(true);
+  });
   document.querySelectorAll('[data-measure]').forEach(button => {
     button.addEventListener('click', () => {
       const nextMeasure = button.dataset.measure;
@@ -245,8 +268,11 @@ export function connectControls(model, onSelect = () => {}) {
       return;
     }
     const measuredTemperature = roundTemperature(temperature);
+    state.heating = false;
+    state.simulationActive = false;
     state.temperatures[state.measure] = measuredTemperature;
     state.manuallyEntered[state.measure] = true;
+    state.demoTemperatures = { ...state.temperatures };
     state.records.push({
       measure: state.measure,
       temperature: measuredTemperature,
@@ -300,9 +326,16 @@ export function connectControls(model, onSelect = () => {}) {
   $('#reset-view').addEventListener('click', () => model.resetView());
 
   const intervalId = window.setInterval(() => {
-    // This gentle number change only demonstrates the screen response. It is not a physical model.
-    if (state.heating && state.temperatures.upper < state.setpoint) {
-      state.temperatures.upper = Math.min(state.setpoint, Math.round((state.temperatures.upper + 0.2) * 10) / 10);
+    // Illustrative UI animation only: the fixed step is not measured or calculated from heat-transfer physics.
+    if (state.heating && state.simulationActive) {
+      if (state.demoTemperatures.upper < state.setpoint) {
+        state.demoTemperatures.upper = Math.min(state.setpoint, Math.round((state.demoTemperatures.upper + 0.2) * 10) / 10);
+      }
+      state.demoTick += 1;
+      const illustrativeTarget = Math.max(state.demoTemperatures.upper, state.setpoint);
+      if (state.demoTick % 2 === 0 && state.demoTemperatures.lower < illustrativeTarget) {
+        state.demoTemperatures.lower = Math.min(illustrativeTarget, Math.round((state.demoTemperatures.lower + 0.1) * 10) / 10);
+      }
     }
     render();
   }, 1000);
