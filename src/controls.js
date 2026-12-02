@@ -28,10 +28,14 @@ function loadSavedReadings() {
         upper: validTemperature(temperatures.upper) ? roundTemperature(temperatures.upper) : 60.0,
         lower: validTemperature(temperatures.lower) ? roundTemperature(temperatures.lower) : 42.6,
       },
+      manuallyEntered: {
+        upper: saved.manuallyEntered?.upper === true,
+        lower: saved.manuallyEntered?.lower === true,
+      },
       records,
     };
   } catch {
-    return { temperatures: { upper: 60.0, lower: 42.6 }, records: [] };
+    return { temperatures: { upper: 60.0, lower: 42.6 }, manuallyEntered: { upper: false, lower: false }, records: [] };
   }
 }
 
@@ -40,6 +44,7 @@ export function connectControls(model, onSelect = () => {}) {
   const savedReadings = loadSavedReadings();
   const state = {
     temperatures: savedReadings.temperatures,
+    manuallyEntered: savedReadings.manuallyEntered,
     records: savedReadings.records,
     setpoint: 55,
     heating: false,
@@ -50,6 +55,7 @@ export function connectControls(model, onSelect = () => {}) {
 
   const $ = selector => document.querySelector(selector);
   const tempValue = $('#temperature-value');
+  const temperatureSource = $('#temperature-source');
   const temperatureParameter = $('#temperature-parameter');
   const targetValue = $('#target-readout');
   const setpointValue = $('#setpoint-value');
@@ -101,6 +107,7 @@ export function connectControls(model, onSelect = () => {}) {
       tempValue.classList.remove('is-changing');
     }
     temperatureParameter.textContent = state.measure === 'upper' ? 'T₁' : 'T₂';
+    temperatureSource.textContent = state.manuallyEntered[state.measure] ? '手动录入' : '演示值';
     targetValue.textContent = state.setpoint.toFixed(1);
     setpointValue.textContent = state.setpoint.toFixed(1);
     timerValue.textContent = formatSeconds(elapsed);
@@ -127,6 +134,7 @@ export function connectControls(model, onSelect = () => {}) {
     try {
       window.localStorage.setItem(READING_STORAGE_KEY, JSON.stringify({
         temperatures: state.temperatures,
+        manuallyEntered: state.manuallyEntered,
         records: state.records,
       }));
       recordStorageStatus.textContent = '记录保存在当前浏览器';
@@ -238,6 +246,7 @@ export function connectControls(model, onSelect = () => {}) {
     }
     const measuredTemperature = roundTemperature(temperature);
     state.temperatures[state.measure] = measuredTemperature;
+    state.manuallyEntered[state.measure] = true;
     state.records.push({
       measure: state.measure,
       temperature: measuredTemperature,
