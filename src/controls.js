@@ -1,8 +1,8 @@
-/** Wire the teaching controls to visible demo values; this is not a heat-transfer solver. */
+/** Wire the teaching controls to independent upper/lower demo readouts; this is not a heat-transfer solver. */
 export function connectControls(model, onSelect = () => {}) {
   const state = {
-    temperature: 24,
-    setpoint: 55,
+    temperatures: { upper: 60.0, lower: 42.6 },
+    setpoint: 60,
     heating: false,
     measure: 'lower',
     elapsed: 0,
@@ -17,6 +17,8 @@ export function connectControls(model, onSelect = () => {}) {
   const heatState = $('#heat-state');
   const timerState = $('#timer-state');
   const measureState = $('#measure-state');
+  const measurePosition = $('#measure-position');
+  const measureParameter = $('#measure-parameter');
   const selectionHint = $('#selection-hint');
   const heatButton = $('#heat-toggle');
   const heatButtonLabel = $('#heat-button-label');
@@ -27,6 +29,7 @@ export function connectControls(model, onSelect = () => {}) {
   let fineAngle = 0;
   let elapsedBaseMs = 0;
   let timerStartedAt = null;
+  let switchAnimationTimer = null;
 
   function elapsedSecondsNow() {
     const runningMs = timerStartedAt === null ? 0 : performance.now() - timerStartedAt;
@@ -37,10 +40,14 @@ export function connectControls(model, onSelect = () => {}) {
     return Math.floor(seconds).toString().padStart(4, '0');
   }
 
+  function activeTemperature() {
+    return state.temperatures[state.measure];
+  }
+
   function render() {
     const elapsed = elapsedSecondsNow();
     state.elapsed = elapsed;
-    tempValue.textContent = state.temperature.toFixed(1);
+    tempValue.textContent = activeTemperature().toFixed(1);
     targetValue.textContent = state.setpoint.toFixed(1);
     setpointValue.textContent = state.setpoint.toFixed(1);
     timerValue.textContent = formatSeconds(elapsed);
@@ -48,8 +55,11 @@ export function connectControls(model, onSelect = () => {}) {
     heatState.classList.toggle('is-active', state.heating);
     timerState.textContent = state.timerRunning ? '计时中' : elapsed > 0 ? '已暂停' : '已复位';
     timerState.classList.toggle('is-active', state.timerRunning);
-    measureState.textContent = state.measure === 'upper' ? '上盘测量' : '下盘测量';
-    selectionHint.textContent = state.measure === 'upper' ? '当前观察：恒温加热盘 C' : '当前观察：散热铝盘 A';
+    const isUpper = state.measure === 'upper';
+    measureState.textContent = isUpper ? '上盘测量' : '下盘测量';
+    measurePosition.textContent = isUpper ? '当前测量：上盘 C' : '当前测量：下盘 A';
+    measureParameter.textContent = isUpper ? 'T₁' : 'T₂';
+    selectionHint.textContent = isUpper ? '当前测量：恒温加热盘 C（T₁）' : '当前测量：散热铝盘 A（T₂）';
     heatButton.setAttribute('aria-pressed', String(state.heating));
     heatButtonLabel.textContent = state.heating ? '关闭加热' : '开启加热';
     heatButtonState.textContent = state.heating ? '演示状态：开启' : '当前关闭';
@@ -58,7 +68,7 @@ export function connectControls(model, onSelect = () => {}) {
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', String(active));
     });
-    model.updateModelReadouts({ temperature: state.temperature, elapsed, heating: state.heating });
+    model.updateModelReadouts({ temperature: activeTemperature(), elapsed, heating: state.heating });
   }
 
   function changeSetpoint(delta, angleDelta) {
@@ -115,7 +125,20 @@ export function connectControls(model, onSelect = () => {}) {
 
   heatButton.addEventListener('click', () => { state.heating = !state.heating; render(); });
   document.querySelectorAll('[data-measure]').forEach(button => {
-    button.addEventListener('click', () => { state.measure = button.dataset.measure; render(); });
+    button.addEventListener('click', () => {
+      const nextMeasure = button.dataset.measure;
+      if (nextMeasure === state.measure) return;
+      state.measure = nextMeasure;
+      tempValue.classList.add('is-switching');
+      if (switchAnimationTimer !== null) window.clearTimeout(switchAnimationTimer);
+      window.requestAnimationFrame(() => {
+        render();
+        switchAnimationTimer = window.setTimeout(() => {
+          tempValue.classList.remove('is-switching');
+          switchAnimationTimer = null;
+        }, 170);
+      });
+    });
   });
   $('#timer-start').addEventListener('click', () => {
     if (timerStartedAt === null) {
@@ -154,9 +177,10 @@ export function connectControls(model, onSelect = () => {}) {
   $('#reset-view').addEventListener('click', () => model.resetView());
 
   const intervalId = window.setInterval(() => {
-    // This gentle number change only demonstrates the screen response. It is not a physical model.
-    if (state.heating && state.temperature < state.setpoint) {
-      state.temperature = Math.min(state.setpoint, Math.round((state.temperature + 0.2) * 10) / 10);
+    // Only the upper plate's display follows the heater setpoint in this UI demo.
+    // The lower plate keeps its own independent demo value; no heat-transfer solver is implied.
+    if (state.heating && state.temperatures.upper < state.setpoint) {
+      state.temperatures.upper = Math.min(state.setpoint, Math.round((state.temperatures.upper + 0.2) * 10) / 10);
     }
     render();
   }, 1000);
@@ -164,6 +188,9 @@ export function connectControls(model, onSelect = () => {}) {
 
   return {
     state,
-    dispose() { window.clearInterval(intervalId); },
+    dispose() {
+      window.clearInterval(intervalId);
+      if (switchAnimationTimer !== null) window.clearTimeout(switchAnimationTimer);
+    },
   };
 }
