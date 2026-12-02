@@ -29,8 +29,8 @@ function loadSavedReadings() {
         lower: validTemperature(temperatures.lower) ? roundTemperature(temperatures.lower) : 42.6,
       },
       manuallyEntered: {
-        upper: saved.manuallyEntered?.upper === true,
-        lower: saved.manuallyEntered?.lower === true,
+        upper: saved.manuallyEntered?.upper === true || records.some(record => record.measure === 'upper') || (validTemperature(temperatures.upper) && roundTemperature(temperatures.upper) !== 60.0),
+        lower: saved.manuallyEntered?.lower === true || records.some(record => record.measure === 'lower') || (validTemperature(temperatures.lower) && roundTemperature(temperatures.lower) !== 42.6),
       },
       records,
     };
