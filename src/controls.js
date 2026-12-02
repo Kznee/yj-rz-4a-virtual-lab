@@ -1,7 +1,46 @@
-/** Wire the teaching controls to visible demo values; this is not a heat-transfer solver. */
+const READING_STORAGE_KEY = 'yj-rz-4a-virtual-lab.readings.v1';
+
+function roundTemperature(value) {
+  return Math.round(Number(value) * 10) / 10;
+}
+
+function validTemperature(value) {
+  if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) return false;
+  return Number.isFinite(Number(value)) && Number(value) >= -273.15;
+}
+
+function loadSavedReadings() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(READING_STORAGE_KEY) || '{}');
+    const temperatures = saved.temperatures ?? {};
+    const records = Array.isArray(saved.records) ? saved.records.flatMap(record => {
+      if (!record || !['upper', 'lower'].includes(record.measure) || !validTemperature(record.temperature)) return [];
+      const parsedDate = Date.parse(record.recordedAt);
+      return [{
+        measure: record.measure,
+        temperature: roundTemperature(record.temperature),
+        elapsed: Math.max(0, Math.floor(Number(record.elapsed) || 0)),
+        recordedAt: Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString() : new Date().toISOString(),
+      }];
+    }) : [];
+    return {
+      temperatures: {
+        upper: validTemperature(temperatures.upper) ? roundTemperature(temperatures.upper) : 60.0,
+        lower: validTemperature(temperatures.lower) ? roundTemperature(temperatures.lower) : 42.6,
+      },
+      records,
+    };
+  } catch {
+    return { temperatures: { upper: 60.0, lower: 42.6 }, records: [] };
+  }
+}
+
+/** Wire teaching controls and user-entered measurements; no heat-transfer solver is used. */
 export function connectControls(model, onSelect = () => {}) {
+  const savedReadings = loadSavedReadings();
   const state = {
-    temperatures: { upper: 60.0, lower: 42.6 },
+    temperatures: savedReadings.temperatures,
+    records: savedReadings.records,
     setpoint: 55,
     heating: false,
     measure: 'lower',
@@ -20,6 +59,12 @@ export function connectControls(model, onSelect = () => {}) {
   const measureState = $('#measure-state');
   const measurePosition = $('#measure-position');
   const selectionHint = $('#selection-hint');
+  const readingEntryLabel = $('#reading-entry-label');
+  const readingForm = $('#reading-entry-form');
+  const readingInput = $('#reading-input');
+  const recordsBody = $('#reading-records');
+  const recordCount = $('#record-count');
+  const recordStorageStatus = $('#record-storage-status');
   const heatButton = $('#heat-toggle');
   const heatButtonLabel = $('#heat-button-label');
   const heatButtonState = $('#heat-button-state');
@@ -66,6 +111,7 @@ export function connectControls(model, onSelect = () => {}) {
     measureState.textContent = state.measure === 'upper' ? '上盘测量' : '下盘测量';
     measurePosition.textContent = state.measure === 'upper' ? '当前测量：上盘 C' : '当前测量：下盘 A';
     selectionHint.textContent = state.measure === 'upper' ? '当前测量：上盘 C · T₁' : '当前测量：下盘 A · T₂';
+    readingEntryLabel.textContent = state.measure === 'upper' ? '录入上盘恒温加热盘 C 温度 T₁' : '录入下盘散热铝盘 A 温度 T₂';
     heatButton.setAttribute('aria-pressed', String(state.heating));
     heatButtonLabel.textContent = state.heating ? '关闭加热' : '开启加热';
     heatButtonState.textContent = state.heating ? '演示状态：开启' : '当前关闭';
@@ -75,6 +121,51 @@ export function connectControls(model, onSelect = () => {}) {
       button.setAttribute('aria-pressed', String(active));
     });
     model.updateModelReadouts({ temperature, elapsed, heating: state.heating, transitionTemperature });
+  }
+
+  function saveReadings() {
+    try {
+      window.localStorage.setItem(READING_STORAGE_KEY, JSON.stringify({
+        temperatures: state.temperatures,
+        records: state.records,
+      }));
+      recordStorageStatus.textContent = '记录保存在当前浏览器';
+    } catch {
+      recordStorageStatus.textContent = '浏览器无法保存；关闭页面后记录可能丢失';
+    }
+  }
+
+  function renderRecords() {
+    recordsBody.replaceChildren();
+    recordCount.textContent = `${state.records.length} 条记录${state.records.length > 10 ? ' · 最近 10 条显示' : ''}`;
+    const records = state.records.slice(-10).reverse();
+    if (records.length === 0) {
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 5;
+      cell.className = 'empty-records';
+      cell.textContent = '尚无记录。输入读数后点击“记录读数”。';
+      row.append(cell);
+      recordsBody.append(row);
+      return;
+    }
+    records.forEach(record => {
+      const row = document.createElement('tr');
+      const values = [
+        new Date(record.recordedAt).toLocaleString('zh-CN', { hour12: false }),
+        `${formatSeconds(record.elapsed)} s`,
+        record.measure === 'upper' ? '上盘 C' : '下盘 A',
+        record.measure === 'upper' ? 'T₁' : 'T₂',
+        `${record.temperature.toFixed(1)} °C`,
+      ];
+      values.forEach((value, index) => {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        if (index === 4) cell.className = 'record-temperature';
+        row.append(cell);
+      });
+      recordsBody.append(row);
+    });
   }
 
   function changeSetpoint(delta, angleDelta) {
@@ -138,6 +229,31 @@ export function connectControls(model, onSelect = () => {}) {
       render(true);
     });
   });
+  readingForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const temperature = Number(readingInput.value);
+    if (!validTemperature(temperature)) {
+      readingInput.focus();
+      return;
+    }
+    const measuredTemperature = roundTemperature(temperature);
+    state.temperatures[state.measure] = measuredTemperature;
+    state.records.push({
+      measure: state.measure,
+      temperature: measuredTemperature,
+      elapsed: elapsedSecondsNow(),
+      recordedAt: new Date().toISOString(),
+    });
+    saveReadings();
+    render(true);
+    renderRecords();
+    readingInput.value = '';
+  });
+  $('#clear-records').addEventListener('click', () => {
+    state.records = [];
+    saveReadings();
+    renderRecords();
+  });
   $('#timer-start').addEventListener('click', () => {
     if (timerStartedAt === null) {
       timerStartedAt = performance.now();
@@ -181,6 +297,8 @@ export function connectControls(model, onSelect = () => {}) {
     }
     render();
   }, 1000);
+  if (state.records.length > 0) recordStorageStatus.textContent = `已恢复 ${state.records.length} 条本地记录`;
+  renderRecords();
   render();
 
   return {
