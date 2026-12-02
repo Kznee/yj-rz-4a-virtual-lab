@@ -103,7 +103,10 @@ main { padding-top: 22px; }
 .readout-foot b { color: #c8d5d9; font-weight: 500; }
 .measurement-position { margin-top: 6px; color: #79c8c0; font-size: 9px; }
 .readout-state { color: #8fa9af; }.readout-state.is-active { color: #65dacc; }
-.readout-note { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: #92a7b0; font-size: 10px; }.readout-note span { display: grid; width: 15px; height: 15px; place-items: center; border: 1px solid rgba(125,167,180,.45); border-radius: 50%; font: 9px 'DM Mono', monospace; }
+.readout-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; color: #92a7b0; font-size: 10px; line-height: 1.55; }.readout-note .note-icon { flex: none; display: grid; width: 15px; height: 15px; place-items: center; border: 1px solid rgba(125,167,180,.45); border-radius: 50%; font: 9px 'DM Mono', monospace; }
+.readout-mode-button { margin-top: 7px; padding: 4px 7px; border: 1px solid rgba(89,216,207,.22); border-radius: 5px; color: #91c9c1; background: rgba(89,216,207,.04); font-size: 9px; cursor: pointer; }
+.readout-mode-button:hover { border-color: rgba(89,216,207,.5); color: #d2fff8; }
+.readout-mode-button[hidden] { display: none; }
 .info-card { position: relative; min-height: 242px; padding: 15px 16px 16px; overflow: hidden; }
 .info-topline { display: flex; justify-content: space-between; }.info-number { color: #58717f; font: 10px 'DM Mono', monospace; }
 .material-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 2px; }
