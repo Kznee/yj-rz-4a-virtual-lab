@@ -86,7 +86,11 @@
                   <div class="readout-foot"><span class="readout-state" id="timer-state">已复位</span><span id="measure-state">下盘测量</span></div>
                 </div>
               </div>
-              <div class="readout-note"><span>i</span> 界面反馈演示值，未连接传感器或模拟热传导</div>
+              <div class="measurement-context" aria-live="polite">
+                <span id="measure-position">当前测量：下盘 A</span>
+                <b id="measure-parameter">T₂</b>
+              </div>
+              <div class="readout-note"><span>i</span> 界面反馈演示值，未连接真实传感器；上下盘数值为独立演示数据</div>
             </article>
 
             <article class="card info-card" aria-live="polite">
