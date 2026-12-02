@@ -87,7 +87,7 @@
                   <div class="readout-foot"><span class="readout-state" id="timer-state">已复位</span><span id="measure-state">下盘测量</span></div>
                 </div>
               </div>
-              <div class="readout-note"><span>i</span> 界面反馈演示值，未连接传感器或模拟热传导</div>
+              <div class="readout-note"><span>i</span> 初始读数为演示值；手动录入后显示你的测量值，网页未连接传感器</div>
             </article>
 
             <article class="card info-card" aria-live="polite">
@@ -148,7 +148,7 @@
         <section class="card control-card" aria-label="交互式控制面板">
           <div class="control-title">
             <div><span class="eyebrow">INTERACTIVE CONTROLS</span><h2>控制面板</h2></div>
-            <span class="control-caption"><span class="control-dot"></span> 操作仅改变本页演示状态</span>
+            <span class="control-caption"><span class="control-dot"></span> 旋钮为界面演示；实测温度由你录入</span>
           </div>
           <div class="controls-grid">
             <section class="control-group temperature-controls">
@@ -178,7 +178,32 @@
           </div>
         </section>
 
-        <footer class="page-footer"><span>教学交互模型 · 不代表真实仪器数据</span><span>数值仅作界面反馈，未连接传感器或计算热传导</span></footer>
+        <section class="card measurement-log" aria-labelledby="measurement-log-title">
+          <div class="record-header">
+            <div>
+              <span class="eyebrow">MEASURED READINGS</span>
+              <h2 id="measurement-log-title">实测温度录入与记录</h2>
+              <p>选择上盘或下盘，输入实验中读到的温度并记录。录入值会更新对应的 T₁ / T₂；不会由网页自动计算或模拟。</p>
+            </div>
+            <span class="record-storage-status" id="record-storage-status" role="status">记录保存在当前浏览器</span>
+          </div>
+          <form class="reading-entry-form" id="reading-entry-form">
+            <label class="entry-field" for="reading-input">
+              <span id="reading-entry-label">录入下盘散热铝盘 A 温度 T₂</span>
+              <span class="entry-input-wrap"><input id="reading-input" name="reading" type="number" inputmode="decimal" min="-273.1" step="0.1" placeholder="例如 42.6" required /><small>°C</small></span>
+            </label>
+            <button class="record-button" type="submit">记录读数</button>
+          </form>
+          <div class="records-heading"><b>本地实验记录</b><span id="record-count">0 条记录</span><button class="clear-records-button" id="clear-records" type="button">清空记录</button></div>
+          <div class="records-table-wrap">
+            <table class="records-table">
+              <thead><tr><th>记录时间</th><th>计时</th><th>测量位置</th><th>参数</th><th>实测温度</th></tr></thead>
+              <tbody id="reading-records"><tr><td colspan="5" class="empty-records">尚无记录。输入读数后点击“记录读数”。</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <footer class="page-footer"><span>教学交互模型 · 初始读数为演示值，手动录入内容为用户数据</span><span>未连接真实传感器；不自动模拟热传导或计算 λ</span></footer>
       </main>
     </div>
     <script type="module" src="./src/main.js"></script>
