@@ -80,6 +80,7 @@
                   <div class="digit-value"><span class="temperature-reading" id="temperature-value">42.6</span><small>°C</small></div>
                   <div class="readout-foot"><span class="readout-state" id="heat-state">待机</span><span>设定 <b id="setpoint-value">55.0</b>°C</span></div>
                   <div class="measurement-position" id="measure-position">当前测量：下盘 A</div>
+                  <button class="readout-mode-button" id="show-measured-temperature" type="button" hidden>回到实测读数</button>
                 </div>
                 <div class="readout timer-readout">
                   <div class="readout-label"><span class="mini-icon">◷</span><span>计时显示</span></div>
@@ -87,7 +88,7 @@
                   <div class="readout-foot"><span class="readout-state" id="timer-state">已复位</span><span id="measure-state">下盘测量</span></div>
                 </div>
               </div>
-              <div class="readout-note"><span>i</span> 初始读数为演示值；手动录入后显示你的测量值，网页未连接传感器</div>
+              <div class="readout-note"><span class="note-icon">i</span><span id="readout-note-text">初始读数为演示值；手动录入后显示你的测量值，网页未连接传感器</span></div>
             </article>
 
             <article class="card info-card" aria-live="polite">
@@ -148,7 +149,7 @@
         <section class="card control-card" aria-label="交互式控制面板">
           <div class="control-title">
             <div><span class="eyebrow">INTERACTIVE CONTROLS</span><h2>控制面板</h2></div>
-            <span class="control-caption"><span class="control-dot"></span> 旋钮为界面演示；实测温度由你录入</span>
+            <span class="control-caption"><span class="control-dot"></span> 加热会启动模拟升温；实测值可手动录入</span>
           </div>
           <div class="controls-grid">
             <section class="control-group temperature-controls">
