@@ -116,9 +116,9 @@ export function createInstrument(THREE, host, onSelect) {
       ctx.fillStyle = '#7df2d9';
       ctx.shadowColor = '#55e6ce';
       ctx.shadowBlur = 18;
-      ctx.fillText(type === 'temperature' ? '24.0' : '0000', w / 2, h / 2 + 4);
+      ctx.fillText(type === 'temperature' ? '42.6' : '0000', w / 2, h / 2 + 4);
     });
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.83, 0.29), new THREE.MeshBasicMaterial({ map: display.texture, toneMapped: false }));
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.83, 0.29), new THREE.MeshBasicMaterial({ map: display.texture, transparent: type === 'temperature', toneMapped: false }));
     screen.position.z = 0.006;
     return { screen, ...display };
   }
@@ -253,9 +253,10 @@ export function createInstrument(THREE, host, onSelect) {
     }
   }
   let exploded = false;
-  let temperature = 24;
+  let temperature = 42.6;
   let elapsed = 0;
   let heating = false;
+  let temperatureAnimationFrame = 0;
   let clock;
 
   function paintDisplay(target, value, decimals = 1) {
@@ -268,11 +269,47 @@ export function createInstrument(THREE, host, onSelect) {
     ctx.fillText(typeof value === 'number' ? value.toFixed(decimals) : value, canvas.width / 2, canvas.height / 2 + 4);
     ctx.shadowBlur = 0; texture.needsUpdate = true;
   }
+  function transitionTemperatureDisplay(value) {
+    cancelAnimationFrame(temperatureAnimationFrame);
+    const material = tempDisplay.screen.material;
+    const startedAt = performance.now();
+    const duration = 90;
+    const fromOpacity = material.opacity;
+    const dimOpacity = 0.12;
+    function fadeOut(now) {
+      const progress = Math.min((now - startedAt) / duration, 1);
+      material.opacity = fromOpacity + (dimOpacity - fromOpacity) * progress;
+      if (progress < 1) {
+        temperatureAnimationFrame = requestAnimationFrame(fadeOut);
+        return;
+      }
+      paintDisplay(tempDisplay, value, 1);
+      const fadeInStartedAt = now;
+      function fadeIn(time) {
+        const fadeProgress = Math.min((time - fadeInStartedAt) / duration, 1);
+        material.opacity = dimOpacity + (1 - dimOpacity) * fadeProgress;
+        if (fadeProgress < 1) temperatureAnimationFrame = requestAnimationFrame(fadeIn);
+        else { material.opacity = 1; temperatureAnimationFrame = 0; }
+      }
+      temperatureAnimationFrame = requestAnimationFrame(fadeIn);
+    }
+    temperatureAnimationFrame = requestAnimationFrame(fadeOut);
+  }
   function updateModelReadouts(next = {}) {
-    if (Number.isFinite(next.temperature)) temperature = next.temperature;
+    const previousHeating = heating;
+    const temperatureChanged = Number.isFinite(next.temperature) && next.temperature !== temperature;
+    if (temperatureChanged) temperature = next.temperature;
     if (Number.isFinite(next.elapsed)) elapsed = next.elapsed;
     if (typeof next.heating === 'boolean') heating = next.heating;
-    paintDisplay(tempDisplay, temperature, 1);
+    if (temperatureChanged || heating !== previousHeating) {
+      if (temperatureChanged && next.transitionTemperature) transitionTemperatureDisplay(temperature);
+      else {
+        cancelAnimationFrame(temperatureAnimationFrame);
+        temperatureAnimationFrame = 0;
+        tempDisplay.screen.material.opacity = 1;
+        paintDisplay(tempDisplay, temperature, 1);
+      }
+    }
     const elapsedSeconds = Math.floor(elapsed).toString().padStart(4, '0');
     paintDisplay(timerDisplay, elapsedSeconds, 0);
   }
@@ -323,6 +360,6 @@ export function createInstrument(THREE, host, onSelect) {
     setExploded,
     updateModelReadouts,
     resetView() { camera.position.set(5.2, 4.4, 6.8); orbit.target.set(0, 1.45, 0); orbit.update(); },
-    dispose() { cancelAnimationFrame(clock); observer.disconnect(); orbit.dispose(); renderer.dispose(); host.replaceChildren(); },
+    dispose() { cancelAnimationFrame(clock); cancelAnimationFrame(temperatureAnimationFrame); observer.disconnect(); orbit.dispose(); renderer.dispose(); host.replaceChildren(); },
   };
 }

@@ -93,11 +93,15 @@ main { padding-top: 22px; }
 .readout-label { display: flex; align-items: center; gap: 6px; color: #a4b7c0; font-size: 11px; }
 .mini-icon { width: 17px; height: 17px; display: inline-grid; place-items: center; border-radius: 5px; color: #70c9c3; background: rgba(89,216,207,.1); font-size: 10px; }
 .thermometer { font: 9px 'DM Mono', monospace; }
+.temperature-parameter { margin-left: auto; color: #7edbd1; font: 600 10px 'DM Mono', monospace; }
 .digit-value { margin-top: 7px; color: #c2fff4; text-shadow: 0 0 16px rgba(89,216,207,.24); font: 500 clamp(25px, 2.3vw, 34px)/1 'DM Mono', monospace; letter-spacing: -.07em; white-space: nowrap; }
+.temperature-reading { display: inline-block; transition: opacity .18s ease, transform .18s ease; }
+.temperature-reading.is-changing { opacity: .12; transform: translateY(-2px); }
 .digit-value small { margin-left: 5px; color: #84aea9; text-shadow: none; font: 11px 'DM Mono', monospace; letter-spacing: 0; }
 .timer-value { display: flex; align-items: baseline; gap: 1px; color: #d1ddff; text-shadow: 0 0 16px rgba(143,161,255,.2); font-size: clamp(24px, 2.05vw, 31px); }
 .readout-foot { display: flex; justify-content: space-between; gap: 5px; margin-top: 9px; color: #91a6b0; font: 10px 'DM Mono', monospace; white-space: nowrap; }
 .readout-foot b { color: #c8d5d9; font-weight: 500; }
+.measurement-position { margin-top: 6px; color: #79c8c0; font-size: 9px; }
 .readout-state { color: #8fa9af; }.readout-state.is-active { color: #65dacc; }
 .readout-note { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: #92a7b0; font-size: 10px; }.readout-note span { display: grid; width: 15px; height: 15px; place-items: center; border: 1px solid rgba(125,167,180,.45); border-radius: 50%; font: 9px 'DM Mono', monospace; }
 .info-card { position: relative; min-height: 242px; padding: 15px 16px 16px; overflow: hidden; }
@@ -188,9 +192,3 @@ main { padding-top: 22px; }
 @media (max-width: 430px) { .workflow-grid { grid-template-columns: 1fr; }.workflow-step { min-height: auto; }.guide-equivalence { gap: 7px; padding: 8px; }.guide-equivalence b { font-size: 10px; }.part-callout { min-width: 112px; padding: 3px 6px; }.part-callout b { font-size: 10px; }.formula-line { font-size: 15px; }.compact-formula { font-size: 13px; }.result-line { font-size: 16px; }.formula-legend { grid-template-columns: 1fr; }.experiment-guide { padding: 18px 14px; } }
 @media (max-width: 430px) { .instrument-tag { padding: 7px; font-size: 8px; }.layer-toggle b { font-size: 9px; }.layer-toggle small { white-space: normal; min-height: 20px; }.right-rail { grid-template-columns: 1fr; }.readout-grid { gap: 6px; }.readout { padding: 10px 8px 8px; }.readout-foot { font-size: 8px; }.control-caption { max-width: 130px; text-align: right; line-height: 1.5; }.viewport-hint { font-size: 8px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
-
-/* Upper/lower plate temperature selection readout */
-.measurement-context { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; padding: 7px 9px; border: 1px solid rgba(89,216,207,.16); border-radius: 6px; color: #9bb4bb; background: rgba(89,216,207,.035); font-size: 10px; }
-.measurement-context b { color: #c6fff2; font: 600 11px 'DM Mono', monospace; }
-#temperature-value { display: inline-block; transition: opacity .16s ease, transform .16s ease; }
-#temperature-value.is-switching { opacity: .25; transform: translateY(-2px); }
