@@ -1,4 +1,6 @@
 const READING_STORAGE_KEY = 'yj-rz-4a-virtual-lab.readings.v1';
+const ROOM_TEMPERATURE = 24.0;
+const PREVIOUS_DEMO_DEFAULTS = { upper: 60.0, lower: 42.6 };
 
 function roundTemperature(value) {
   return Math.round(Number(value) * 10) / 10;
@@ -23,19 +25,33 @@ function loadSavedReadings() {
         recordedAt: Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString() : new Date().toISOString(),
       }];
     }) : [];
+    const restored = {};
+    ['upper', 'lower'].forEach(measure => {
+      const lastRecord = [...records].reverse().find(record => record.measure === measure);
+      const savedValueIsValid = validTemperature(temperatures[measure]);
+      const candidate = savedValueIsValid ? temperatures[measure] : lastRecord?.temperature;
+      const hasManualValue = saved.manuallyEntered?.[measure] === true
+        || Boolean(lastRecord)
+        || (savedValueIsValid && roundTemperature(temperatures[measure]) !== PREVIOUS_DEMO_DEFAULTS[measure]);
+      const preserve = hasManualValue && validTemperature(candidate);
+      restored[measure] = {
+        temperature: preserve ? roundTemperature(candidate) : ROOM_TEMPERATURE,
+        manuallyEntered: preserve,
+      };
+    });
     return {
       temperatures: {
-        upper: validTemperature(temperatures.upper) ? roundTemperature(temperatures.upper) : 60.0,
-        lower: validTemperature(temperatures.lower) ? roundTemperature(temperatures.lower) : 42.6,
+        upper: restored.upper.temperature,
+        lower: restored.lower.temperature,
       },
       manuallyEntered: {
-        upper: saved.manuallyEntered?.upper === true || records.some(record => record.measure === 'upper') || (validTemperature(temperatures.upper) && roundTemperature(temperatures.upper) !== 60.0),
-        lower: saved.manuallyEntered?.lower === true || records.some(record => record.measure === 'lower') || (validTemperature(temperatures.lower) && roundTemperature(temperatures.lower) !== 42.6),
+        upper: restored.upper.manuallyEntered,
+        lower: restored.lower.manuallyEntered,
       },
       records,
     };
   } catch {
-    return { temperatures: { upper: 60.0, lower: 42.6 }, manuallyEntered: { upper: false, lower: false }, records: [] };
+    return { temperatures: { upper: ROOM_TEMPERATURE, lower: ROOM_TEMPERATURE }, manuallyEntered: { upper: false, lower: false }, records: [] };
   }
 }
 
