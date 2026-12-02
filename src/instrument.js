@@ -116,7 +116,7 @@ export function createInstrument(THREE, host, onSelect) {
       ctx.fillStyle = '#7df2d9';
       ctx.shadowColor = '#55e6ce';
       ctx.shadowBlur = 18;
-      ctx.fillText(type === 'temperature' ? '42.6' : '0000', w / 2, h / 2 + 4);
+      ctx.fillText(type === 'temperature' ? '24.0' : '0000', w / 2, h / 2 + 4);
     });
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.83, 0.29), new THREE.MeshBasicMaterial({ map: display.texture, transparent: type === 'temperature', toneMapped: false }));
     screen.position.z = 0.006;
@@ -253,7 +253,7 @@ export function createInstrument(THREE, host, onSelect) {
     }
   }
   let exploded = false;
-  let temperature = 42.6;
+  let temperature = 24.0;
   let elapsed = 0;
   let heating = false;
   let temperatureAnimationFrame = 0;
