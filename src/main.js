@@ -1,5 +1,3 @@
-import * as THREE from 'three';
-import { createInstrument } from './instrument.js';
 import { connectControls } from './controls.js';
 import { componentInfo, defaultInfo } from './content.js';
 
@@ -44,14 +42,26 @@ document.querySelectorAll('[data-part-callout]').forEach(label => {
 });
 showComponent('A');
 
-try {
-  const model = createInstrument(THREE, root, showComponent);
-  const controls = connectControls(model, showComponent);
-  window.addEventListener('pagehide', () => {
-    controls.dispose();
-    model.dispose();
-  }, { once: true });
-} catch (error) {
-  console.error('Unable to create the Three.js instrument model.', error);
-  errorNotice.hidden = false;
+const controls = connectControls(showComponent);
+let model;
+
+async function loadInstrument() {
+  try {
+    const [THREE, { createInstrument }] = await Promise.all([
+      import('three'),
+      import('./instrument.js'),
+    ]);
+    model = createInstrument(THREE, root, showComponent);
+    controls.attachModel(model);
+  } catch (error) {
+    console.error('Unable to create the Three.js instrument model.', error);
+    errorNotice.hidden = false;
+  }
 }
+
+loadInstrument();
+window.addEventListener('pagehide', event => {
+  if (event.persisted) return;
+  controls.dispose();
+  model?.dispose();
+});

@@ -2,10 +2,10 @@ export const ROOM_TEMPERATURE = 24;
 export const DEFAULT_DEMO_GAP = 5;
 
 // These authored values illustrate the sequence and the recording interval.
-const SAMPLE_INTERVAL = 30;
+export const SAMPLE_INTERVAL = 30;
 const COOLING_STEP = 10;
 const COOLING_OFFSETS = [5, 2.4, 0.1, -1.9, -3.6, -5];
-const COOLING_DURATION = (COOLING_OFFSETS.length - 1) * SAMPLE_INTERVAL;
+export const COOLING_DURATION = (COOLING_OFFSETS.length - 1) * SAMPLE_INTERVAL;
 
 function roundReading(value) {
   return Math.round(value * 10) / 10;
@@ -38,8 +38,8 @@ export function isHeatingDemoSteady(state) {
     && state.demoTemperatures.lower === targets.lower;
 }
 
-export function prepareCooling(steadyLower) {
-  return { stage: 'preheat', steadyLower, elapsed: -COOLING_STEP, samples: [] };
+export function prepareCooling(steadyLower, steadyUpper) {
+  return { stage: 'preheat', steadyLower, steadyUpper, elapsed: -COOLING_STEP, samples: [] };
 }
 
 export function advanceCoolingDemo(cooling, readings) {

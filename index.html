@@ -58,14 +58,30 @@
                 <button type="button" class="part-callout callout-c" data-part-callout="C" aria-label="查看恒温加热盘 C"><span>C</span><b>恒温加热盘</b></button>
               </div>
               <div class="viewport-hint"><span class="mouse-icon">↔</span> 拖动旋转 <span class="hint-separator">·</span> 滚轮缩放 <span class="hint-separator">·</span> 点击部件查看说明</div>
-              <div class="viewport-badge"><span class="pulse-dot"></span> 交互模型</div>
-              <div class="load-error" id="model-error" hidden>3D 模型未能加载。请检查网络连接后刷新页面。</div>
+              <div class="viewport-badge"><span class="pulse-dot"></span><span id="model-configuration">装配：C → B → A</span></div>
+              <div class="load-error" id="model-error" hidden>3D 模型暂不可用，仍可在下方完成读数和冷却演示。</div>
             </div>
             <div class="layer-strip" aria-label="核心部件显示控制">
               <label class="layer-toggle layer-a"><input type="checkbox" data-layer="A" checked /><span class="layer-chip">A</span><span><b>散热铝盘</b><small>底层 · 自然冷却</small></span><span class="visibility-icon">◉</span></label>
               <label class="layer-toggle layer-b"><input type="checkbox" data-layer="B" checked /><span class="layer-chip">B</span><span><b>待测材料</b><small>中层 · 非良导体</small></span><span class="visibility-icon">◉</span></label>
               <label class="layer-toggle layer-c"><input type="checkbox" data-layer="C" checked /><span class="layer-chip">C</span><span><b>恒温加热盘</b><small>上层 · 稳态热源</small></span><span class="visibility-icon">◉</span></label>
             </div>
+            <section class="demo-guide" aria-labelledby="demo-guide-title">
+              <div class="demo-guide-heading">
+                <h2 id="demo-guide-title">跟着做实验</h2>
+                <a href="#control-panel">调节温度与仪器</a>
+              </div>
+              <ol class="demo-steps" aria-label="演示进度">
+                <li data-demo-step="warmup" aria-current="step"><span>1</span>升温</li>
+                <li data-demo-step="steady"><span>2</span>记录稳态</li>
+                <li data-demo-step="preheat"><span>3</span>取样、预热</li>
+                <li data-demo-step="cooling"><span>4</span>冷却计时</li>
+              </ol>
+              <div class="demo-guide-action">
+                <p id="demo-guide-status" role="status">开启加热，等上下盘都达到稳定。</p>
+                <button class="record-button" id="demo-next" type="button">开始升温演示</button>
+              </div>
+            </section>
           </article>
 
           <aside class="right-rail">
@@ -78,16 +94,20 @@
                 <div class="readout temp-readout">
                   <div class="readout-label"><span class="mini-icon thermometer">℃</span><span>温度显示</span><b class="temperature-parameter" id="temperature-parameter">T₂</b></div>
                   <div class="digit-value"><span class="temperature-reading" id="temperature-value">24.0</span><small>°C</small></div>
-                  <div class="readout-foot"><span class="readout-state" id="heat-state">待机</span><span>设定 <b id="setpoint-value">55.0</b>°C</span></div>
+                  <div class="readout-foot"><span class="readout-state" id="heat-state">待机</span><span>设定 <b id="setpoint-value">60.0</b>°C</span></div>
                   <div class="measurement-position" id="measure-position">当前测量：下盘 A</div>
                   <button class="readout-mode-button" id="show-measured-temperature" type="button" hidden>回到实测读数</button>
                   <button class="readout-mode-button" id="hold-steady-demo" type="button" hidden>暂停升温演示</button>
                 </div>
                 <div class="readout timer-readout">
-                  <div class="readout-label"><span class="mini-icon">◷</span><span>计时显示</span></div>
-                  <div class="digit-value timer-value"><span id="timer-value">0000</span><small>s</small></div>
+                  <div class="readout-label"><span class="mini-icon">◷</span><span id="timer-label">计时显示</span></div>
+                  <div class="digit-value timer-value"><span id="timer-value">0000</span><small id="timer-unit">s</small></div>
                   <div class="readout-foot"><span class="readout-state" id="timer-state">已复位</span><span id="measure-state">下盘测量</span></div>
                 </div>
+              </div>
+              <div class="segmented-control quick-measure" role="group" aria-label="切换温度显示位置">
+                <button type="button" data-measure="upper" aria-pressed="false">看上盘 C</button>
+                <button type="button" data-measure="lower" class="active" aria-pressed="true">看下盘 A</button>
               </div>
               <div class="readout-note"><span class="note-icon">i</span><span id="readout-note-text">初始读数为演示值；手动录入后显示你的测量值，网页未连接传感器</span></div>
             </article>
@@ -147,7 +167,7 @@
           <div class="formula-boundary">关键逻辑：稳态时的传热速率 = A 盘的散热速率。本页面只解释公式，不会用演示读数计算 λ。</div>
         </section>
 
-        <section class="card control-card" aria-label="交互式控制面板">
+        <section class="card control-card" id="control-panel" aria-label="交互式控制面板">
           <div class="control-title">
             <div><span class="eyebrow">INTERACTIVE CONTROLS</span><h2>控制面板</h2></div>
             <span class="control-caption"><span class="control-dot"></span> 加热会启动模拟升温；实测值可手动录入</span>
@@ -158,7 +178,7 @@
               <div class="knob-row">
                 <div class="knob-control"><button class="knob" id="coarse-knob" type="button" aria-label="温度粗调旋钮" title="拖动或点击调节粗调温度"><span></span></button><span>粗调</span><div class="step-buttons"><button type="button" data-temp-step="-1" aria-label="粗调降低">−</button><button type="button" data-temp-step="1" aria-label="粗调升高">+</button></div></div>
                 <div class="knob-control"><button class="knob fine-knob" id="fine-knob" type="button" aria-label="温度细调旋钮" title="拖动或点击调节细调温度"><span></span></button><span>细调</span><div class="step-buttons"><button type="button" data-temp-step="-0.1" aria-label="细调降低">−</button><button type="button" data-temp-step="0.1" aria-label="细调升高">+</button></div></div>
-                <div class="setpoint"><small>目标温度</small><b><span id="target-readout">55.0</span><i>°C</i></b></div>
+                <div class="setpoint"><small>目标温度</small><b><span id="target-readout">60.0</span><i>°C</i></b></div>
               </div>
             </section>
 
@@ -184,7 +204,7 @@
           </div>
         </section>
 
-        <section class="card measurement-log cooling-demo" aria-labelledby="cooling-demo-title">
+        <section class="card measurement-log cooling-demo" id="cooling-demo" aria-labelledby="cooling-demo-title" tabindex="-1">
           <div class="record-header">
             <div>
               <h2 id="cooling-demo-title">下盘自然冷却与计时演示</h2>
@@ -198,11 +218,17 @@
           <p class="cooling-status" id="cooling-status" role="status">先开启加热，等上盘和下盘都稳定。</p>
           <div id="cooling-result" hidden>
             <p class="cooling-timing">下盘 A <b id="cooling-temperature"></b> · 区间用时 <b id="cooling-elapsed">待计时</b></p>
-            <div class="records-table-wrap">
-              <table class="records-table" aria-label="下盘冷却模拟记录">
-                <thead><tr><th>从 T₂＋5°C 起算的演示时间（s）</th><th>下盘 A 温度（°C）</th></tr></thead>
-                <tbody id="cooling-samples"><tr><td colspan="2" class="empty-records">达到计时起点后，按每 30 演示秒记录温度。</td></tr></tbody>
-              </table>
+            <div class="cooling-results-grid">
+              <figure class="cooling-figure" id="cooling-figure" hidden>
+                <figcaption>下盘冷却曲线 · 演示采样点</figcaption>
+                <svg id="cooling-chart" viewBox="0 0 440 195" role="img" aria-label="下盘温度随演示时间变化的曲线，数值见旁边的记录表"></svg>
+              </figure>
+              <div class="records-table-wrap">
+                <table class="records-table" aria-label="下盘冷却模拟记录">
+                  <thead><tr><th>从 T₂＋5°C 起算的演示时间（s）</th><th>下盘 A 温度（°C）</th></tr></thead>
+                  <tbody id="cooling-samples"><tr><td colspan="2" class="empty-records">达到计时起点后，按每 30 演示秒记录温度。</td></tr></tbody>
+                </table>
+              </div>
             </div>
             <p class="cooling-status">冷却动画约以 10 倍速播放。表中为演示时间，可用来学习如何取 T₂ 附近的冷却速率。</p>
           </div>
