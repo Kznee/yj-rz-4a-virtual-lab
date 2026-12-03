@@ -1,19 +1,10 @@
+import {
+  ROOM_TEMPERATURE, DEFAULT_DEMO_GAP, heatingDemoTargets,
+  advanceHeatingDemo, isHeatingDemoSteady, prepareCooling, advanceCoolingDemo,
+} from './temperature-demo.js';
+
 const READING_STORAGE_KEY = 'yj-rz-4a-virtual-lab.readings.v1';
-const ROOM_TEMPERATURE = 24.0;
 const PREVIOUS_DEMO_DEFAULTS = { upper: 60.0, lower: 42.6 };
-export function advanceHeatingDemo(state) {
-  if (!state.heating || !state.simulationActive || state.steadyLocked || state.demoTemperatures.upper >= state.setpoint) return;
-
-  state.demoTemperatures.upper = Math.min(state.setpoint, Math.round((state.demoTemperatures.upper + 0.2) * 10) / 10);
-  state.demoTick += 1;
-  if (state.demoTick % 2 === 0) {
-    state.demoTemperatures.lower = Math.round((state.demoTemperatures.lower + 0.1) * 10) / 10;
-  }
-}
-
-export function isHeatingDemoSteady(state) {
-  return state.simulationActive && (state.steadyLocked || state.demoTemperatures.upper >= state.setpoint);
-}
 
 function roundTemperature(value) {
   return Math.round(Number(value) * 10) / 10;
@@ -75,10 +66,11 @@ export function connectControls(model, onSelect = () => {}) {
     temperatures: savedReadings.temperatures,
     manuallyEntered: savedReadings.manuallyEntered,
     records: savedReadings.records,
-    demoTemperatures: { ...savedReadings.temperatures },
+    demoTemperatures: { upper: ROOM_TEMPERATURE, lower: ROOM_TEMPERATURE },
     simulationActive: false,
-    demoTick: 0,
     steadyLocked: false,
+    demoGap: DEFAULT_DEMO_GAP,
+    cooling: null,
     setpoint: 55,
     heating: false,
     measure: 'lower',
@@ -110,8 +102,19 @@ export function connectControls(model, onSelect = () => {}) {
   const heatButton = $('#heat-toggle');
   const heatButtonLabel = $('#heat-button-label');
   const heatButtonState = $('#heat-button-state');
+  const gapInput = $('#demo-gap');
+  const gapHint = $('#demo-gap-hint');
+  const coolingStep = $('#cooling-step');
+  const coolingReset = $('#cooling-reset');
+  const coolingStatus = $('#cooling-status');
+  const coolingResult = $('#cooling-result');
+  const coolingTemperature = $('#cooling-temperature');
+  const coolingElapsed = $('#cooling-elapsed');
+  const coolingSamples = $('#cooling-samples');
+  const emptyCoolingRow = coolingSamples.firstElementChild.cloneNode(true);
   const coarseKnob = $('#coarse-knob');
   const fineKnob = $('#fine-knob');
+  const stepButtons = document.querySelectorAll('[data-temp-step]');
   let coarseAngle = 0;
   let fineAngle = 0;
   let elapsedBaseMs = 0;
@@ -127,10 +130,61 @@ export function connectControls(model, onSelect = () => {}) {
     return Math.floor(seconds).toString().padStart(4, '0');
   }
 
+  function canPrepareCooling() {
+    return state.heating && isHeatingDemoSteady(state)
+      && roundTemperature(state.demoTemperatures.lower - 5) > ROOM_TEMPERATURE;
+  }
+
+  function renderCooling() {
+    const cooling = state.cooling;
+    const stage = cooling?.stage;
+    coolingStep.disabled = cooling ? stage !== 'ready' : !canPrepareCooling();
+    coolingStep.textContent = stage === 'ready' ? '模拟关加热、移开 C' : '模拟取出 B 并预热 A';
+    coolingStep.hidden = stage === 'cooling' || stage === 'complete';
+    coolingReset.hidden = !cooling;
+    coolingResult.hidden = !cooling;
+    let message = '先开启加热，等上盘和下盘都稳定。';
+    if (cooling) {
+      const t2 = cooling.steadyLower.toFixed(1);
+      const start = (cooling.steadyLower + 5).toFixed(1);
+      const end = (cooling.steadyLower - 5).toFixed(1);
+      const range = `稳态 T₂ 为 ${t2}°C，计时区间为 ${start}°C 至 ${end}°C。`;
+      if (stage === 'preheat') message = `${range} 正在预热 A 盘。`;
+      else if (stage === 'ready') message = `${range} A 盘已预热，请关加热并移开 C。`;
+      else if (stage === 'complete') message = `${range} 已记录整个降温区间。`;
+      else if (cooling.elapsed < 0) message = `${range} 等待 A 盘降到计时起点。`;
+      else message = `${range} 自然冷却计时中，每 30 演示秒记录一次。`;
+      coolingTemperature.textContent = `${state.demoTemperatures.lower.toFixed(1)}°C`;
+      coolingElapsed.textContent = cooling.elapsed < 0 ? '待计时' : `${cooling.elapsed} 演示秒`;
+      const shown = coolingSamples.querySelectorAll('tr[data-sample]').length;
+      if (shown === 0 && cooling.samples.length > 0) coolingSamples.replaceChildren();
+      cooling.samples.slice(shown).forEach(sample => {
+        const row = coolingSamples.insertRow();
+        row.dataset.sample = '';
+        row.insertCell().textContent = String(sample.elapsed);
+        row.insertCell().textContent = sample.temperature.toFixed(1);
+      });
+    } else if (state.heating && isHeatingDemoSteady(state)) {
+      message = canPrepareCooling()
+        ? `稳态 T₂ 为 ${state.demoTemperatures.lower.toFixed(1)}°C，可以开始预热 A 盘。`
+        : '该情景的冷却终点需高于室温。请提高上盘设定，或缩小演示稳态温差。';
+    }
+    if (coolingStatus.textContent !== message) coolingStatus.textContent = message;
+  }
+
   function render(transitionTemperature = false) {
     const elapsed = elapsedSecondsNow();
     const temperature = state.simulationActive ? state.demoTemperatures[state.measure] : state.temperatures[state.measure];
-    const demoSteady = isHeatingDemoSteady(state);
+    const demoSteady = !state.cooling && isHeatingDemoSteady(state);
+    const stage = state.cooling?.stage;
+    let heatingStatus = '待机';
+    if (stage === 'complete') heatingStatus = '冷却演示完成';
+    else if (stage === 'cooling') heatingStatus = '自然冷却演示';
+    else if (stage) heatingStatus = stage === 'ready' ? '预热完成' : '预热 A 盘';
+    else if (state.heating) {
+      if (demoSteady) heatingStatus = '稳态保持中';
+      else heatingStatus = state.steadyLocked ? '升温演示已暂停' : '升温演示中';
+    } else if (state.simulationActive) heatingStatus = '演示已暂停';
     state.elapsed = elapsed;
     window.clearTimeout(temperatureTransitionTimer);
     if (transitionTemperature) {
@@ -143,34 +197,42 @@ export function connectControls(model, onSelect = () => {}) {
       tempValue.textContent = temperature.toFixed(1);
       tempValue.classList.remove('is-changing');
     }
-    temperatureParameter.textContent = state.measure === 'upper' ? 'T₁' : 'T₂';
+    temperatureParameter.textContent = state.measure === 'upper' ? 'T₁' : state.cooling ? 'Tₐ' : 'T₂';
     temperatureSource.textContent = state.simulationActive ? '模拟演示' : state.manuallyEntered[state.measure] ? '手动录入' : '演示值';
     readoutNote.textContent = state.simulationActive
-      ? `${state.heating ? (demoSteady ? '已进入稳态演示：当前 T₁、T₂读数保持稳定' : '升温演示中：读数随演示过程变化，可在稳定时锁定当前值') : '加热演示已暂停'}；读数仅作教学演示，不是真实测量或热传导计算。录入实测值可结束模拟。`
+      ? `${heatingStatus}。读数按本次教学情景演示，A 盘的冷却计时见下方。`
       : '初始读数为演示值；手动录入后显示你的测量值，网页未连接传感器';
     showMeasuredButton.hidden = !state.simulationActive;
-    holdSteadyButton.hidden = !state.simulationActive || !state.heating || (demoSteady && !state.steadyLocked);
-    holdSteadyButton.textContent = state.steadyLocked ? '继续动态演示' : '读数稳定时保持';
+    holdSteadyButton.hidden = !state.heating || Boolean(state.cooling) || demoSteady;
+    holdSteadyButton.textContent = state.steadyLocked ? '继续升温演示' : '暂停升温演示';
+    gapInput.disabled = Boolean(state.cooling);
+    coarseKnob.disabled = gapInput.disabled;
+    fineKnob.disabled = gapInput.disabled;
+    stepButtons.forEach(button => { button.disabled = gapInput.disabled; });
+    const targets = heatingDemoTargets(state.setpoint, state.demoGap);
+    gapHint.textContent = `本情景下盘目标 ${targets.lower.toFixed(1)}°C。温差可按样品或实测情况调整。`;
     targetValue.textContent = state.setpoint.toFixed(1);
     setpointValue.textContent = state.setpoint.toFixed(1);
     timerValue.textContent = formatSeconds(elapsed);
-    heatState.textContent = state.heating ? (demoSteady ? '稳态演示中' : '升温模拟中') : state.simulationActive ? '演示已暂停' : '待机';
+    heatState.textContent = heatingStatus;
     heatState.classList.toggle('is-active', state.heating);
     timerState.textContent = state.timerRunning ? '计时中' : elapsed > 0 ? '已暂停' : '已复位';
     timerState.classList.toggle('is-active', state.timerRunning);
     measureState.textContent = state.measure === 'upper' ? '上盘测量' : '下盘测量';
     measurePosition.textContent = state.measure === 'upper' ? '当前测量：上盘 C' : '当前测量：下盘 A';
-    selectionHint.textContent = state.measure === 'upper' ? '当前测量：上盘 C · T₁' : '当前测量：下盘 A · T₂';
+    selectionHint.textContent = `${measurePosition.textContent} · ${temperatureParameter.textContent}`;
     readingEntryLabel.textContent = state.measure === 'upper' ? '录入上盘恒温加热盘 C 温度 T₁' : '录入下盘散热铝盘 A 温度 T₂';
     heatButton.setAttribute('aria-pressed', String(state.heating));
+    heatButton.disabled = Boolean(state.cooling);
     heatButtonLabel.textContent = state.heating ? '关闭加热' : '开启加热';
-    heatButtonState.textContent = state.heating ? (demoSteady ? '稳态保持中' : '升温演示中') : state.simulationActive ? '模拟已暂停' : '当前关闭';
+    heatButtonState.textContent = state.simulationActive ? heatingStatus : '当前关闭';
     document.querySelectorAll('[data-measure]').forEach(button => {
       const active = button.dataset.measure === state.measure;
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', String(active));
     });
     model.updateModelReadouts({ temperature, elapsed, heating: state.heating, transitionTemperature });
+    renderCooling();
   }
 
   function saveReadings() {
@@ -220,6 +282,7 @@ export function connectControls(model, onSelect = () => {}) {
   }
 
   function changeSetpoint(delta, angleDelta) {
+    if (state.cooling) return;
     state.setpoint = Math.min(80, Math.max(20, Math.round((state.setpoint + delta) * 10) / 10));
     if (angleDelta && Math.abs(delta) >= 1) coarseAngle += Math.sign(delta) * angleDelta;
     else if (angleDelta) fineAngle += Math.sign(delta) * angleDelta;
@@ -264,7 +327,7 @@ export function connectControls(model, onSelect = () => {}) {
 
   makeRotaryControl(coarseKnob, 1, 14);
   makeRotaryControl(fineKnob, 0.1, 12);
-  document.querySelectorAll('[data-temp-step]').forEach(button => {
+  stepButtons.forEach(button => {
     button.addEventListener('click', () => {
       const step = Number(button.dataset.tempStep);
       changeSetpoint(step, Math.sign(step) * (Math.abs(step) >= 1 ? 14 : 12));
@@ -274,23 +337,46 @@ export function connectControls(model, onSelect = () => {}) {
   heatButton.addEventListener('click', () => {
     state.heating = !state.heating;
     if (state.heating && !state.simulationActive) {
-      state.demoTemperatures = { ...state.temperatures };
-      state.demoTick = 0;
+      state.demoTemperatures = { upper: ROOM_TEMPERATURE, lower: ROOM_TEMPERATURE };
       state.steadyLocked = false;
       state.simulationActive = true;
     }
     render();
   });
-  showMeasuredButton.addEventListener('click', () => {
+  function stopDemo() {
     state.heating = false;
     state.simulationActive = false;
     state.steadyLocked = false;
-    state.demoTemperatures = { ...state.temperatures };
+    state.cooling = null;
+    coolingSamples.replaceChildren(emptyCoolingRow.cloneNode(true));
+  }
+  showMeasuredButton.addEventListener('click', () => {
+    stopDemo();
     render(true);
   });
   holdSteadyButton.addEventListener('click', () => {
     state.steadyLocked = !state.steadyLocked;
     render(true);
+  });
+  gapInput.addEventListener('change', () => {
+    if (gapInput.validity.valid) state.demoGap = gapInput.valueAsNumber;
+    gapInput.value = state.demoGap.toFixed(1);
+    render();
+  });
+  coolingStep.addEventListener('click', () => {
+    if (state.cooling?.stage === 'ready') {
+      state.heating = false;
+      state.cooling.stage = 'cooling';
+    } else if (!state.cooling && canPrepareCooling()) {
+      state.cooling = prepareCooling(state.demoTemperatures.lower);
+      state.measure = 'lower';
+    }
+    render(true);
+  });
+  coolingReset.addEventListener('click', () => {
+    stopDemo();
+    render(true);
+    heatButton.focus();
   });
   document.querySelectorAll('[data-measure]').forEach(button => {
     button.addEventListener('click', () => {
@@ -308,12 +394,9 @@ export function connectControls(model, onSelect = () => {}) {
       return;
     }
     const measuredTemperature = roundTemperature(temperature);
-    state.heating = false;
-    state.simulationActive = false;
-    state.steadyLocked = false;
+    stopDemo();
     state.temperatures[state.measure] = measuredTemperature;
     state.manuallyEntered[state.measure] = true;
-    state.demoTemperatures = { ...state.temperatures };
     state.records.push({
       measure: state.measure,
       temperature: measuredTemperature,
@@ -367,8 +450,8 @@ export function connectControls(model, onSelect = () => {}) {
   $('#reset-view').addEventListener('click', () => model.resetView());
 
   const intervalId = window.setInterval(() => {
-    // UI-only trend: readings change during warm-up, then hold; no physical result is calculated.
-    advanceHeatingDemo(state);
+    if (state.cooling) advanceCoolingDemo(state.cooling, state.demoTemperatures);
+    else advanceHeatingDemo(state);
     render();
   }, 1000);
   if (state.records.length > 0) recordStorageStatus.textContent = `已恢复 ${state.records.length} 条本地记录`;

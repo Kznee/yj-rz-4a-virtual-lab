@@ -81,7 +81,7 @@
                   <div class="readout-foot"><span class="readout-state" id="heat-state">待机</span><span>设定 <b id="setpoint-value">55.0</b>°C</span></div>
                   <div class="measurement-position" id="measure-position">当前测量：下盘 A</div>
                   <button class="readout-mode-button" id="show-measured-temperature" type="button" hidden>回到实测读数</button>
-                  <button class="readout-mode-button" id="hold-steady-demo" type="button" hidden>读数稳定时保持</button>
+                  <button class="readout-mode-button" id="hold-steady-demo" type="button" hidden>暂停升温演示</button>
                 </div>
                 <div class="readout timer-readout">
                   <div class="readout-label"><span class="mini-icon">◷</span><span>计时显示</span></div>
@@ -128,7 +128,7 @@
           <div class="workflow-grid" aria-label="实验步骤">
             <article class="workflow-step"><span class="step-no">01</span><h3>装好并量尺寸</h3><p>按 <b>C → B → A</b> 叠放并压紧接触面。记录 B 的厚度 h<sub>B</sub>、半径 R<sub>B</sub>，以及 A 的半径 R<sub>A</sub>、厚度 h<sub>A</sub> 和质量 m<sub>A</sub>。</p></article>
             <article class="workflow-step"><span class="step-no">02</span><h3>建立稳态</h3><p>加热 C，等 A 的温度变化变小。教材给出的观察判据是：每 2 min 的变化不超过约 0.1 ℃。记录热端 T<sub>1</sub> 和冷端 T<sub>2</sub>。</p></article>
-            <article class="workflow-step"><span class="step-no">03</span><h3>测 A 的自然冷却</h3><p>按教材步骤先将 A 加热到约 T<sub>2</sub>+6 ℃，移开 C 后从约 T<sub>2</sub>+5 ℃开始计时，每 30 s 记录温度，直到约 T<sub>2</sub>−5 ℃。</p></article>
+            <article class="workflow-step"><span class="step-no">03</span><h3>测 A 的自然冷却</h3><p>取出 B，让 C 与 A 直接接触，把 A 加热到约 T<sub>2</sub>+6 ℃。关加热并移开 C，从约 T<sub>2</sub>+5 ℃起计时，每 30 s 记录温度，直到约 T<sub>2</sub>−5 ℃。</p></article>
             <article class="workflow-step"><span class="step-no">04</span><h3>从曲线取冷却斜率</h3><p>画出 T<sub>A</sub>—t 曲线，求 T<sub>2</sub> 附近的斜率 dT/dt。将它与尺寸、温差和 A 盘热容量代入教材公式，求出 B 的热导率。</p></article>
           </div>
           <div class="formula-heading"><div><span class="eyebrow">WHY THE FORMULA WORKS</span><h3>公式从哪里来？</h3></div><span>先列两种热流，再令它们相等</span></div>
@@ -165,6 +165,10 @@
             <section class="control-group heat-controls">
               <div class="group-label"><span class="group-index">02</span><div><b>加热控制</b><small>启停恒温加热演示</small></div></div>
               <button class="power-control" id="heat-toggle" type="button" aria-pressed="false"><span class="power-icon">⏻</span><span><b id="heat-button-label">开启加热</b><small id="heat-button-state">当前关闭</small></span><span class="switch-track"><i></i></span></button>
+              <label class="demo-gap-field" for="demo-gap">演示稳态温差
+                <input id="demo-gap" type="number" min="1" max="30" step="0.1" value="5.0" required /> °C
+              </label>
+              <p class="selection-hint" id="demo-gap-hint">示意参数。上盘设定 60.0°C、温差 5.0°C 时，下盘演示值为 55.0°C。</p>
             </section>
 
             <section class="control-group measure-controls">
@@ -180,19 +184,43 @@
           </div>
         </section>
 
+        <section class="card measurement-log cooling-demo" aria-labelledby="cooling-demo-title">
+          <div class="record-header">
+            <div>
+              <h2 id="cooling-demo-title">下盘自然冷却与计时演示</h2>
+              <p>记录稳态 T₂ 后取出样品 B，让上下盘直接接触，将 A 预热至约 T₂＋6°C。关加热、移开 C，等 A 降至 T₂＋5°C 时开始计时。</p>
+            </div>
+          </div>
+          <div class="cooling-actions">
+            <button class="record-button" id="cooling-step" type="button" disabled>模拟取出 B 并预热 A</button>
+            <button class="clear-records-button" id="cooling-reset" type="button" hidden>结束冷却演示</button>
+          </div>
+          <p class="cooling-status" id="cooling-status" role="status">先开启加热，等上盘和下盘都稳定。</p>
+          <div id="cooling-result" hidden>
+            <p class="cooling-timing">下盘 A <b id="cooling-temperature"></b> · 区间用时 <b id="cooling-elapsed">待计时</b></p>
+            <div class="records-table-wrap">
+              <table class="records-table" aria-label="下盘冷却模拟记录">
+                <thead><tr><th>从 T₂＋5°C 起算的演示时间（s）</th><th>下盘 A 温度（°C）</th></tr></thead>
+                <tbody id="cooling-samples"><tr><td colspan="2" class="empty-records">达到计时起点后，按每 30 演示秒记录温度。</td></tr></tbody>
+              </table>
+            </div>
+            <p class="cooling-status">冷却动画约以 10 倍速播放。表中为演示时间，可用来学习如何取 T₂ 附近的冷却速率。</p>
+          </div>
+        </section>
+
         <section class="card measurement-log" aria-labelledby="measurement-log-title">
           <div class="record-header">
             <div>
               <span class="eyebrow">MEASURED READINGS</span>
               <h2 id="measurement-log-title">实测温度录入与记录</h2>
-              <p>选择上盘或下盘，输入实验中读到的温度并记录。录入值会更新对应的 T₁ / T₂；不会由网页自动计算或模拟。</p>
+              <p>选择上盘或下盘，输入仪器读数。实测冷却时选择下盘，复位计时器，在起点温度按「启动」，每 30 秒及终点温度各记录一次。表中会附上经过的时间。</p>
             </div>
             <span class="record-storage-status" id="record-storage-status" role="status">记录保存在当前浏览器</span>
           </div>
           <form class="reading-entry-form" id="reading-entry-form">
             <label class="entry-field" for="reading-input">
               <span id="reading-entry-label">录入下盘散热铝盘 A 温度 T₂</span>
-              <span class="entry-input-wrap"><input id="reading-input" name="reading" type="number" inputmode="decimal" min="-273.1" step="0.1" placeholder="例如 42.6" required /><small>°C</small></span>
+              <span class="entry-input-wrap"><input id="reading-input" name="reading" type="number" inputmode="decimal" min="-273.1" step="0.1" placeholder="输入仪器读数" required /><small>°C</small></span>
             </label>
             <button class="record-button" type="submit">记录读数</button>
           </form>
@@ -205,7 +233,7 @@
           </div>
         </section>
 
-        <footer class="page-footer"><span>教学交互模型 · 初始读数为演示值，手动录入内容为用户数据</span><span>未连接真实传感器；不自动模拟热传导或计算 λ</span></footer>
+        <footer class="page-footer"><span>教学交互模型 · 演示温度与时间为示意数据</span><span>实测读数由操作者录入</span></footer>
       </main>
     </div>
     <script type="module" src="./src/main.js"></script>
