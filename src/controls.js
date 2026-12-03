@@ -1,30 +1,18 @@
 const READING_STORAGE_KEY = 'yj-rz-4a-virtual-lab.readings.v1';
 const ROOM_TEMPERATURE = 24.0;
 const PREVIOUS_DEMO_DEFAULTS = { upper: 60.0, lower: 42.6 };
-const DEMO_STEADY_LOWER_TEMPERATURE = 42.6;
-
-function demoLowerTarget(state) {
-  const targetBelowHeater = Math.max(ROOM_TEMPERATURE, state.setpoint - 5.0);
-  return Math.max(state.temperatures.lower, Math.min(DEMO_STEADY_LOWER_TEMPERATURE, targetBelowHeater));
-}
-
 export function advanceHeatingDemo(state) {
-  if (!state.heating || !state.simulationActive) return;
+  if (!state.heating || !state.simulationActive || state.steadyLocked || state.demoTemperatures.upper >= state.setpoint) return;
 
-  if (state.demoTemperatures.upper < state.setpoint) {
-    state.demoTemperatures.upper = Math.min(state.setpoint, Math.round((state.demoTemperatures.upper + 0.2) * 10) / 10);
-  }
+  state.demoTemperatures.upper = Math.min(state.setpoint, Math.round((state.demoTemperatures.upper + 0.2) * 10) / 10);
   state.demoTick += 1;
-  const lowerTarget = demoLowerTarget(state);
-  if (state.demoTick % 2 === 0 && state.demoTemperatures.lower < lowerTarget) {
-    state.demoTemperatures.lower = Math.min(lowerTarget, Math.round((state.demoTemperatures.lower + 0.1) * 10) / 10);
+  if (state.demoTick % 2 === 0) {
+    state.demoTemperatures.lower = Math.round((state.demoTemperatures.lower + 0.1) * 10) / 10;
   }
 }
 
 export function isHeatingDemoSteady(state) {
-  return state.simulationActive
-    && state.demoTemperatures.upper >= state.setpoint
-    && state.demoTemperatures.lower >= demoLowerTarget(state);
+  return state.simulationActive && (state.steadyLocked || state.demoTemperatures.upper >= state.setpoint);
 }
 
 function roundTemperature(value) {
@@ -90,6 +78,7 @@ export function connectControls(model, onSelect = () => {}) {
     demoTemperatures: { ...savedReadings.temperatures },
     simulationActive: false,
     demoTick: 0,
+    steadyLocked: false,
     setpoint: 55,
     heating: false,
     measure: 'lower',
@@ -102,6 +91,7 @@ export function connectControls(model, onSelect = () => {}) {
   const temperatureSource = $('#temperature-source');
   const readoutNote = $('#readout-note-text');
   const showMeasuredButton = $('#show-measured-temperature');
+  const holdSteadyButton = $('#hold-steady-demo');
   const temperatureParameter = $('#temperature-parameter');
   const targetValue = $('#target-readout');
   const setpointValue = $('#setpoint-value');
@@ -156,9 +146,11 @@ export function connectControls(model, onSelect = () => {}) {
     temperatureParameter.textContent = state.measure === 'upper' ? 'T₁' : 'T₂';
     temperatureSource.textContent = state.simulationActive ? '模拟演示' : state.manuallyEntered[state.measure] ? '手动录入' : '演示值';
     readoutNote.textContent = state.simulationActive
-      ? `${state.heating ? (demoSteady ? '已进入稳态演示：T₁、T₂读数保持稳定' : '升温演示中：T₁趋向设定温度，T₂趋向示意稳态') : '加热演示已暂停'}；读数仅作教学演示，不是真实测量或热传导计算。录入实测值可结束模拟。`
+      ? `${state.heating ? (demoSteady ? '已进入稳态演示：当前 T₁、T₂读数保持稳定' : '升温演示中：读数随演示过程变化，可在稳定时锁定当前值') : '加热演示已暂停'}；读数仅作教学演示，不是真实测量或热传导计算。录入实测值可结束模拟。`
       : '初始读数为演示值；手动录入后显示你的测量值，网页未连接传感器';
     showMeasuredButton.hidden = !state.simulationActive;
+    holdSteadyButton.hidden = !state.simulationActive || !state.heating || (demoSteady && !state.steadyLocked);
+    holdSteadyButton.textContent = state.steadyLocked ? '继续动态演示' : '读数稳定时保持';
     targetValue.textContent = state.setpoint.toFixed(1);
     setpointValue.textContent = state.setpoint.toFixed(1);
     timerValue.textContent = formatSeconds(elapsed);
@@ -284,6 +276,7 @@ export function connectControls(model, onSelect = () => {}) {
     if (state.heating && !state.simulationActive) {
       state.demoTemperatures = { ...state.temperatures };
       state.demoTick = 0;
+      state.steadyLocked = false;
       state.simulationActive = true;
     }
     render();
@@ -291,7 +284,12 @@ export function connectControls(model, onSelect = () => {}) {
   showMeasuredButton.addEventListener('click', () => {
     state.heating = false;
     state.simulationActive = false;
+    state.steadyLocked = false;
     state.demoTemperatures = { ...state.temperatures };
+    render(true);
+  });
+  holdSteadyButton.addEventListener('click', () => {
+    state.steadyLocked = !state.steadyLocked;
     render(true);
   });
   document.querySelectorAll('[data-measure]').forEach(button => {
@@ -312,6 +310,7 @@ export function connectControls(model, onSelect = () => {}) {
     const measuredTemperature = roundTemperature(temperature);
     state.heating = false;
     state.simulationActive = false;
+    state.steadyLocked = false;
     state.temperatures[state.measure] = measuredTemperature;
     state.manuallyEntered[state.measure] = true;
     state.demoTemperatures = { ...state.temperatures };
@@ -368,7 +367,7 @@ export function connectControls(model, onSelect = () => {}) {
   $('#reset-view').addEventListener('click', () => model.resetView());
 
   const intervalId = window.setInterval(() => {
-    // UI-only trend: T₂ approaches an example plateau and holds; this is not a heat-transfer calculation.
+    // UI-only trend: readings change during warm-up, then hold; no physical result is calculated.
     advanceHeatingDemo(state);
     render();
   }, 1000);
