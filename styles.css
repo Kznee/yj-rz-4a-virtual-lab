@@ -128,8 +128,6 @@ main { padding-top: 22px; }
 .material-tab { min-width: 0; min-height: 35px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 7px; border: 1px solid rgba(164,192,207,.12); border-radius: 7px; color: #aabac0; background: rgba(255,255,255,.025); cursor: pointer; transition: .18s ease; }
 .material-tab:hover { border-color: rgba(89,216,207,.4); color: #e7f3f2; }.material-tab.active { border-color: rgba(89,216,207,.43); color: #e3faf6; background: rgba(89,216,207,.09); }
 .material-tab span { font: 11px 'DM Mono', monospace; }.material-tab small { font-size: 10px; white-space: nowrap; }
-.material-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.material-status { flex: none; padding: 4px 6px; border: 1px solid rgba(255,193,110,.22); border-radius: 5px; color: #dfc28e; background: rgba(255,193,110,.05); font-size: 9px; }
 .info-content { position: relative; z-index: 1; margin-top: 9px; }
 .info-kicker { color: #6bd7cc; font: 10px 'DM Mono', monospace; letter-spacing: .09em; }
 .info-content h2 { margin: 4px 0 5px; color: #eef5f6; font-size: 15px; font-weight: 650; }

@@ -12,7 +12,6 @@ function showComponent(partId) {
   document.querySelector('#info-kicker').textContent = info.kicker;
   document.querySelector('#info-title').textContent = info.title;
   document.querySelector('#info-description').textContent = info.description;
-  document.querySelector('#info-material-status').textContent = isMaterial ? info.materialStatus : '结构部件';
   document.querySelector('#info-material').textContent = isMaterial ? info.material : '此部件不属于 A / B / C 材料层';
   const facts = document.querySelector('#info-facts');
   facts.replaceChildren(...(info.facts ?? []).map(text => {
